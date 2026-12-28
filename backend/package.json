@@ -1,0 +1,28 @@
+{
+  "name": "friendly-fire-backend",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Backend voor het rankingspel op oudejaarsavond: API, SSE en de gebouwde frontend",
+  "main": "dist/src/server.js",
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/src/server.js",
+    "dev": "node --watch -r ts-node/register src/server.ts --dev",
+    "test": "jest"
+  },
+  "dependencies": {
+    "@hono/node-server": "^2.1.5",
+    "hono": "^4.13.14"
+  },
+  "devDependencies": {
+    "@types/jest": "^29.0.0",
+    "@types/node": "^22.10.0",
+    "jest": "^29.0.0",
+    "ts-jest": "^29.0.0",
+    "ts-node": "^10.0.0",
+    "typescript": "^5.0.0"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  }
+}

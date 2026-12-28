@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="512" height="512">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="35%" r="65%">
+      <stop offset="0%" stop-color="#8B5CF6" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#1B182E"/>
+    </radialGradient>
+    <clipPath id="face"><rect x="29.5" y="24" width="41" height="45" rx="20.5"/></clipPath>
+  </defs>
+  <rect width="100" height="100" fill="#1B182E"/>
+  <rect width="100" height="100" fill="url(#bg)"/>
+
+  <path d="M35 20 C33 14, 37 9.5, 42 10 C43.5 7, 48 6, 51 7.5 C54 6, 59 7, 60.5 10.5 C65 10.5, 68 15, 65.5 20.5 Z" fill="#C9A15C"/>
+  <g stroke="#E6C985" stroke-width="1.1" stroke-linecap="round" fill="none">
+    <path d="M39 15.5 Q42 11.5 47 11.8"/>
+    <path d="M50 10.5 Q55 9.5 59 12.5"/>
+    <path d="M44 16.5 Q50 13.5 57 15.5"/>
+  </g>
+  <g stroke="#D2AC66" stroke-width="0.9" stroke-linecap="round" fill="none">
+    <path d="M42 10 Q38.5 6.5 34.5 8.5 Q33 10 34 12"/>
+    <path d="M60.5 10.5 Q64 6.5 67.5 8.8"/>
+    <path d="M51 7.5 Q50.5 4.2 53.5 3.8"/>
+    <path d="M65.5 17 Q69.5 16.5 70.5 19.5"/>
+  </g>
+  <path d="M27 48 C25 30, 36 16.5, 50 16.5 C64 16.5, 75 30, 73 48 C73.5 52, 72.5 55, 70.5 57 L29.5 57 C27.5 55, 26.5 52, 27 48 Z" fill="#B48C4E"/>
+  <path d="M16 100 C18 79, 32 73, 50 73 C68 73, 82 79, 84 100 Z" fill="#E9E3D6"/>
+  <path d="M66 75 C76 78, 83 86, 84 100 L74 100 C74 90, 71 81, 66 75 Z" fill="#000" opacity="0.12"/>
+  <rect x="42" y="61" width="16" height="16" rx="7" fill="#EEBC9B"/>
+  <path d="M42 66 Q50 72 58 66 L58 64 L42 64 Z" fill="#000" opacity="0.12"/>
+  <path d="M38 74.5 Q50 82 62 74.5 Q50 78 38 74.5 Z" fill="#000" opacity="0.13"/>
+  <circle cx="28.8" cy="50" r="5.3" fill="#EEBC9B"/>
+  <circle cx="71.2" cy="50" r="5.3" fill="#EEBC9B"/>
+  <g fill="#E2B13C">
+    <circle cx="27.6" cy="55.6" r="1.1"/>
+    <path d="M26.4 56.8 L28.8 56.8 L28.2 61.5 Q27.6 62.6 27 61.5 Z"/>
+    <circle cx="72.4" cy="55.6" r="1.1"/>
+    <path d="M71.2 56.8 L73.6 56.8 L73 61.5 Q72.4 62.6 71.8 61.5 Z"/>
+  </g>
+  <rect x="29.5" y="24" width="41" height="45" rx="20.5" fill="#EEBC9B"/>
+  <g clip-path="url(#face)">
+    <path d="M61 18 Q68 45 59 74 L74 74 L74 18 Z" fill="#000" opacity="0.05"/>
+    <path transform="translate(0 1.5)" d="M27.5 50 C25 29, 36 18, 50 18 C64 18, 75 29, 72.5 50 C71.5 40, 68.5 33, 63 29.5 C58.5 26.8, 53.5 26.3, 48 27 C41.5 27.8, 36.5 31, 33.5 35.5 C30.8 39.5, 29 44, 27.5 50 Z" fill="#000" opacity="0.10"/>
+  </g>
+  <circle cx="36.5" cy="55" r="4" fill="#E87A7A" opacity="0.38"/>
+  <circle cx="63.5" cy="55" r="4" fill="#E87A7A" opacity="0.38"/>
+  <g fill="#B97A55" opacity="0.42">
+    <circle cx="43.6" cy="51.4" r="0.55"/>
+    <circle cx="45.4" cy="52.8" r="0.5"/>
+    <circle cx="42" cy="53.2" r="0.45"/>
+    <circle cx="47.2" cy="50.8" r="0.45"/>
+    <circle cx="56.4" cy="51.4" r="0.55"/>
+    <circle cx="54.6" cy="52.8" r="0.5"/>
+    <circle cx="58" cy="53.2" r="0.45"/>
+    <circle cx="52.8" cy="50.8" r="0.45"/>
+    <circle cx="40" cy="51.6" r="0.4"/>
+    <circle cx="60" cy="51.6" r="0.4"/>
+  </g>
+  <g fill="#1B1918">
+    <circle cx="42" cy="46.6" r="2.4"/>
+    <circle cx="58" cy="46.6" r="2.4"/>
+    <circle cx="42.8" cy="45.8" r="0.75" fill="#FFF"/>
+    <circle cx="58.8" cy="45.8" r="0.75" fill="#FFF"/>
+  </g>
+  <g stroke="#000" stroke-opacity="0.16" stroke-width="1" stroke-linecap="round" fill="none">
+    <path d="M38.8 49.2 Q42 50.6 45.2 49.2"/>
+    <path d="M54.8 49.2 Q58 50.6 61.2 49.2"/>
+    <path d="M36.3 45.6 L34.6 44.8"/>
+    <path d="M36.4 47.4 L34.6 47.6"/>
+    <path d="M63.7 45.6 L65.4 44.8"/>
+    <path d="M63.6 47.4 L65.4 47.6"/>
+  </g>
+  <g stroke="#B08A55" stroke-width="1.8" stroke-linecap="round" fill="none">
+    <path d="M37 41 Q41.5 39.2 46 40.4"/>
+    <path d="M54 40.4 Q58.5 39.2 63 41"/>
+  </g>
+  <path d="M50 47 L48.6 53.4 Q50 54.7 51.4 53.4" stroke="#000" stroke-opacity="0.2" stroke-width="1.5" stroke-linecap="round" fill="none"/>
+  <g stroke="#000" stroke-opacity="0.12" stroke-width="1" stroke-linecap="round" fill="none">
+    <path d="M41 55.2 Q38.6 58.4 40.4 61.6"/>
+    <path d="M59 55.2 Q61.4 58.4 59.6 61.6"/>
+  </g>
+  <path d="M40.2 57.4 Q50 59.6 59.8 57.4 Q58.2 65.6 50 65.6 Q41.8 65.6 40.2 57.4 Z" fill="#3B231E"/>
+  <path d="M41.3 58 Q50 60.1 58.7 58 L58.1 60.9 Q50 62.4 41.9 60.9 Z" fill="#FFF"/>
+  <path d="M45 64 Q50 61.8 55 64 Q52.5 65.6 50 65.6 Q47.5 65.6 45 64 Z" fill="#D9646A"/>
+  <path d="M27.5 50 C25 29, 36 18, 50 18 C64 18, 75 29, 72.5 50 C71.5 40, 68.5 33, 63 29.5 C58.5 26.8, 53.5 26.3, 48 27 C41.5 27.8, 36.5 31, 33.5 35.5 C30.8 39.5, 29 44, 27.5 50 Z" fill="#D2AC66"/>
+  <g stroke="#ECD293" stroke-width="1.1" stroke-linecap="round" fill="none">
+    <path d="M42 21.5 Q50 19 58 21.5"/>
+    <path d="M39 24.5 Q34 28.5 31.5 35"/>
+    <path d="M61 24.5 Q66 28.5 68.5 35"/>
+    <path d="M46 23.8 Q52 22.2 59 24.6"/>
+  </g>
+  <g stroke="#D2AC66" stroke-width="1" stroke-linecap="round" fill="none">
+    <path d="M28.2 46 Q25.6 52 27.4 58"/>
+    <path d="M30 44 Q28.2 49 29.4 53.5"/>
+    <path d="M71.8 46 Q74.4 52 72.6 58"/>
+    <path d="M70 44 Q71.8 49 70.6 53.5"/>
+  </g>
+</svg>

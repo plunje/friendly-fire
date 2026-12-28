@@ -1,0 +1,20 @@
+node_modules/
+dist/
+build/
+*.log
+*.tsbuildinfo
+.env*
+.vite/
+coverage/
+
+# Foto's waar de portretten van gemaakt worden (zie avatars/PROMPT.md)
+avatars/foto/
+
+# Spelstand (game-state.json) en een eventuele kapotte kopie
+backend/data/
+
+.DS_Store
+Thumbs.db
+*.tmp
+*.swp
+.idea/
