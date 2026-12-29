@@ -73,7 +73,8 @@ export function evaluate(order: string[], correct: string[]): SlotEval[] {
  */
 export function useTvZoom(designWidth = 1200): { zoom: number; height: number } {
   const calc = () => {
-    const zoom = Math.min(2.2, Math.max(1, window.innerWidth / designWidth));
+    // ook op hoogte: vraag en onthulling hebben ~670 px nodig, anders valt er onderaan iets weg (bv. browser niet op volledig scherm)
+    const zoom = Math.min(2.2, Math.max(0.6, Math.min(window.innerWidth / designWidth, window.innerHeight / 670)));
     return { zoom, height: window.innerHeight / zoom };
   };
   const [state, setState] = useState(calc);

@@ -7,6 +7,13 @@
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
 }
 
+/* kleine telefoon, zoals 360x560: alles een slag compacter zodat 8 rijen zonder scrollen passen */
+@custom-variant small {
+  @media (max-height: 620px), (max-width: 374px) {
+    @slot;
+  }
+}
+
 @layer base {
   html {
     font-family: var(--font-sans);

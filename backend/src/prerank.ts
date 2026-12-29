@@ -1,7 +1,8 @@
 // Vooraf-rankings: invoer opschonen, tellen, exporteren als JSON en CSV.
 
-import type { PreRankAnonEntry, PreRankEntry, PreRankExport, PreRankSummaryRow, PreRankings } from './types';
+import type { PreRankAnonEntry, PreRankEntry, PreRankExport, PreRankSummaryRow, PreRankings, QuestionTarget, RankMode } from './types';
 
+/** Zoveel moet je er bij 'selection' minstens ranken */
 export const MIN_PRERANK = 3;
 export const MAX_NOTE = 280;
 
@@ -14,23 +15,33 @@ interface QuestionInfo {
   id: string;
   text: string;
   subtitle?: string;
+  target?: QuestionTarget;
+  options?: string[];
+}
+
+/** Waaruit deelnemers bij een vraag kiezen: `options`, anders alle spelers of stellen */
+export function optionsOf(q: Pick<QuestionInfo, 'target' | 'options'>, players: Named[], couples: Named[]): string[] {
+  return q.options ?? (q.target === 'couples' ? couples : players).map((x) => x.id);
 }
 
 /**
  * Controleer een ingezonden ranking. Geeft null bij ongeldige invoer.
- * Een lege order betekent wissen; 1 of 2 is ongeldig.
+ * Bij 'all' zijn alle opties verplicht, bij 'selection' minstens 3; een lege order betekent wissen.
+ * allowedIds: de opties van deze vraag.
  */
 export function cleanPreRank(
   body: unknown,
-  playerIds: string[],
-  questionIds: string[]
+  allowedIds: string[],
+  questionIds: string[],
+  mode: RankMode = 'selection'
 ): { questionId: string; order: string[]; notes: Record<string, string> } | null {
   if (!body || typeof body !== 'object') return null;
   const { questionId, order, notes } = body as Record<string, unknown>;
   if (typeof questionId !== 'string' || !questionIds.includes(questionId)) return null;
-  if (!Array.isArray(order) || !order.every((id) => typeof id === 'string' && playerIds.includes(id))) return null;
+  if (!Array.isArray(order) || !order.every((id) => typeof id === 'string' && allowedIds.includes(id))) return null;
   if (new Set(order).size !== order.length) return null;
-  if (order.length > 0 && order.length < MIN_PRERANK) return null;
+  const required = mode === 'all' ? allowedIds.length : MIN_PRERANK;
+  if (order.length > 0 && order.length < required) return null;
   const clean: Record<string, string> = {};
   if (notes !== undefined && notes !== null) {
     if (typeof notes !== 'object' || Array.isArray(notes)) return null;
@@ -44,11 +55,18 @@ export function cleanPreRank(
   return { questionId, order: order as string[], notes: clean };
 }
 
-/** speler-id → aantal ingevulde vragen die nu in de config staan */
-export function countFilled(rankings: PreRankings, playerIds: string[], questionIds: string[]): Record<string, number> {
-  return Object.fromEntries(
-    playerIds.map((id) => [id, questionIds.filter((q) => (rankings[id]?.[q]?.order.length ?? 0) > 0).length])
-  );
+/**
+ * speler-id → aantal ingevulde vragen. Bij 'all' telt een vraag pas mee als alle opties gerankt zijn; kortere rankings,
+ * van vóór het omzetten van RANK_MODE, blijven wel bewaard en staan in de overzichten.
+ */
+export function countFilled(
+  rankings: PreRankings,
+  playerIds: string[],
+  questions: { id: string; options: string[] }[],
+  mode: RankMode = 'selection'
+): Record<string, number> {
+  const filled = (order: string[] = [], options: string[]) => (mode === 'all' ? options.every((o) => order.includes(o)) : order.length > 0);
+  return Object.fromEntries(playerIds.map((id) => [id, questions.filter((q) => filled(rankings[id]?.[q.id]?.order, q.options)).length]));
 }
 
 /** Eigen entries voor vragen in de config */
@@ -63,10 +81,16 @@ export function ownPreRanks(rankings: PreRankings, playerId: string, questionIds
 
 /** Alle vragen: eerst die in de config, op volgorde; dan onbekende vraag-id's uit het bestand */
 function allQuestions(rankings: PreRankings, questions: QuestionInfo[]) {
-  const known = questions.map((q, i) => ({ nr: (i + 1) as number | null, id: q.id, text: q.text, subtitle: q.subtitle }));
+  const known = questions.map((q, i) => ({
+    nr: (i + 1) as number | null,
+    id: q.id,
+    text: q.text,
+    subtitle: q.subtitle,
+    target: (q.target ?? 'players') as QuestionTarget | null
+  }));
   const extra = new Set<string>();
   for (const byQ of Object.values(rankings)) for (const q of Object.keys(byQ)) if (!questions.some((k) => k.id === q)) extra.add(q);
-  return [...known, ...[...extra].sort().map((id) => ({ nr: null, id, text: '', subtitle: undefined }))];
+  return [...known, ...[...extra].sort().map((id) => ({ nr: null, id, text: '', subtitle: undefined, target: null }))];
 }
 
 const byText = (a: string, b: string) => a.localeCompare(b, 'nl');
@@ -102,11 +126,24 @@ function summarize(entries: PreRankAnonEntry[]): PreRankSummaryRow[] {
     .sort((a, b) => b.count - a.count || a.avg - b.avg);
 }
 
-export function exportJson(rankings: PreRankings, players: Named[], questions: QuestionInfo[], now: number): PreRankExport {
+export function exportJson(
+  rankings: PreRankings,
+  players: Named[],
+  questions: QuestionInfo[],
+  now: number,
+  couples: Named[] = [],
+  mode: RankMode = 'selection'
+): PreRankExport {
   return {
     exportedAt: now,
     players: players.map((p) => ({ id: p.id, name: p.name })),
-    filled: countFilled(rankings, players.map((p) => p.id), questions.map((q) => q.id)),
+    couples: couples.map((c) => ({ id: c.id, name: c.name })),
+    filled: countFilled(
+      rankings,
+      players.map((p) => p.id),
+      questions.map((q) => ({ id: q.id, options: optionsOf(q, players, couples) })),
+      mode
+    ),
     questions: allQuestions(rankings, questions).map((q) => {
       const entries = anonymousEntries(rankings, q.id);
       return { ...q, submissions: entries.length, entries, summary: summarize(entries) };
@@ -123,20 +160,20 @@ const cell = (v: string | number): string => {
 const line = (values: (string | number)[]) => values.map(cell).join(';');
 const csv = (rows: (string | number)[][]) => '﻿' + rows.map(line).join('\r\n') + '\r\n';
 
-/** Eén regel per gerankte persoon per inzending; inzending = volgnummer binnen de vraag, zegt niets over wie */
-export function rowsCsv(rankings: PreRankings, players: Named[], questions: QuestionInfo[]): string {
-  const name = (id: string) => players.find((p) => p.id === id)?.name ?? id;
+/** Eén regel per gerankte persoon of stel per inzending; inzending = volgnummer binnen de vraag, zegt niets over wie */
+export function rowsCsv(rankings: PreRankings, ranked: Named[], questions: QuestionInfo[]): string {
+  const name = (id: string) => ranked.find((p) => p.id === id)?.name ?? id;
   const rows: (string | number)[][] = [['vraag_nr', 'vraag_id', 'vraag', 'inzending', 'plek', 'gerankt', 'opmerking']];
   for (const q of allQuestions(rankings, questions)) {
     anonymousEntries(rankings, q.id).forEach((e, n) => {
-      e.order.forEach((ranked, i) => rows.push([q.nr ?? '', q.id, q.text, n + 1, i + 1, name(ranked), e.notes[ranked] ?? '']));
+      e.order.forEach((id, i) => rows.push([q.nr ?? '', q.id, q.text, n + 1, i + 1, name(id), e.notes[id] ?? '']));
     });
   }
   return csv(rows);
 }
 
-export function summaryCsv(rankings: PreRankings, players: Named[], questions: QuestionInfo[]): string {
-  const name = (id: string) => players.find((p) => p.id === id)?.name ?? id;
+export function summaryCsv(rankings: PreRankings, ranked: Named[], questions: QuestionInfo[]): string {
+  const name = (id: string) => ranked.find((p) => p.id === id)?.name ?? id;
   const rows: (string | number)[][] = [
     ['vraag_nr', 'vraag', 'inzendingen', 'gerankt', 'aantal_keer', 'gemiddelde_plek', 'plekken', 'opmerkingen']
   ];

@@ -2,7 +2,7 @@
 // frontend/src/avatars/<id>.svg, of een anoniem silhouet als dat er niet is.
 // LET OP: deze demolinks staan openbaar. Vervang elke token (ook HOST_TOKEN) voordat je het spel online zet,
 // anders kan iedereen meespelen, de inzendingen bekijken en het spel bedienen.
-// Link per speler: /p/<token>. Presentatiescherm: /host/<HOST_TOKEN>.
+// Link per speler: /p/<token>/<id>. Presentatiescherm: /host/<HOST_TOKEN>.
 // Nieuwe token maken: node -e "console.log(require('crypto').randomBytes(9).toString('base64url'))"
 
 import type { Avatar } from '../types';
@@ -51,6 +51,11 @@ assertUnique(PLAYERS.map((p) => p.id), 'id');
 assertUnique([...PLAYERS.map((p) => p.token), HOST_TOKEN], 'token');
 for (const t of [...PLAYERS.map((p) => p.token), HOST_TOKEN]) {
   if (t.length < 12) throw new Error(`players.ts: token te kort (min. 12 tekens): ${t}`);
+}
+
+/** De id staat er alleen bij om te zien van wie de link is; de app kijkt alleen naar de token */
+export function playerPath(p: Player): string {
+  return `/p/${p.token}/${p.id}`;
 }
 
 export function playerByToken(token: string): Player | undefined {

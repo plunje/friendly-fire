@@ -23,10 +23,10 @@ function Step({ view, rows, place }: { view: HostView; rows: StandingRow[]; plac
       )}
       <div className="flex flex-wrap justify-center gap-2">
         {rows.map((r) => (
-          <Face key={r.playerId} friends={view.friends} id={r.playerId} size={winner ? 'xl' : 'lg'} />
+          <Face key={r.playerId} friends={view.friends} id={r.playerId} size={rows.length > 2 ? 'md' : winner && rows.length === 1 ? 'xl' : 'lg'} />
         ))}
       </div>
-      <div className={winner ? 'font-display font-extrabold text-2xl text-[#F2C94C]' : 'font-display font-bold text-lg text-[#F6F4EE]'}>
+      <div className={winner ? `font-display font-extrabold ${rows.length > 2 ? 'text-lg' : 'text-2xl'} text-[#F2C94C]` : 'font-display font-bold text-lg text-[#F6F4EE]'}>
         {rows.map((r) => r.name).join(' & ')}
       </div>
       <div className={`font-mono font-bold tabular-nums ${winner ? 'text-lg text-[#F6F4EE]' : 'text-base text-[#C7C3B8]'}`}>{rows[0].total} pnt</div>
@@ -51,9 +51,9 @@ export default function FinalScreen({ view }: { view: HostView }) {
       </div>
 
       {rest.length > 0 && (
-        <div className="grid grid-cols-5 gap-2 pt-2 border-t border-white/8">
+        <div className="grid grid-cols-5 gap-1.5 pt-2 border-t border-white/8">
           {rest.map((row) => (
-            <div key={row.playerId} className="rounded-xl bg-[#131724] border border-white/6 px-3 py-2 flex items-center justify-between text-xs">
+            <div key={row.playerId} className="rounded-xl bg-[#131724] border border-white/6 px-3 py-1.5 flex items-center justify-between text-xs">
               <div className="flex items-center gap-2 min-w-0">
                 <span className="font-mono text-[#949BB0] tabular-nums">{row.rank}.</span>
                 <Face friends={view.friends} id={row.playerId} size="xs" className="!w-6 !h-6 !rounded-lg" />

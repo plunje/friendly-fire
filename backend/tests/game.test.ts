@@ -340,6 +340,25 @@ describe('onthulling', () => {
     ]);
   });
 
+  it('springt naar de top 3, één keer en alleen vooruit', () => {
+    const g = revealGame();
+    expect(g.hostAction('reveal_top3')).toBe('invalid_action');
+    g.hostAction('next'); // onthulling met zinnen, 4 plekken
+    expect(g.hostView().reveal!.canJumpToTop3).toBe(true);
+    expect(g.hostAction('reveal_top3')).toBeNull();
+    let r = g.hostView().reveal!;
+    expect(r.canJumpToTop3).toBe(false);
+    expect(r.places.map((p) => [p.quip, p.playerId])).toEqual([[null, null], [null, null], ['zin 3', null], ['zin 4', 'd']]);
+    expect(g.hostAction('reveal_top3')).toBe('invalid_action');
+
+    g.hostAction('reveal_all');
+    for (let i = 0; i < 3; i++) g.hostAction('next'); // punten, tussenstand, vraag 2
+    g.hostAction('next'); // onthulling zonder zinnen
+    g.hostAction('reveal_top3');
+    r = g.hostView().reveal!;
+    expect(r.places.map((p) => p.playerId)).toEqual([null, null, null, 'd']);
+  });
+
   it('onthult alles in één keer, alleen tijdens de onthulling', () => {
     const g = revealGame();
     expect(g.hostAction('reveal_all')).toBe('invalid_action');

@@ -1,4 +1,5 @@
 // Spelersavatar: een portret uit frontend/src/avatars/, anders een anoniem silhouet.
+import type { ReactNode } from 'react';
 import type { Avatar as AvatarSpec, Friends } from '../../../backend/src/types';
 
 // Portret-avatars van de spelers: frontend/src/avatars/<speler-id>.(svg|png|webp|jpg).
@@ -9,7 +10,7 @@ const PORTRAITS: Record<string, string> = Object.fromEntries(
   ).map(([file, url]) => [file.replace(/^.*\/|\.\w+$/g, ''), url])
 );
 
-export type AvatarSize ='xs' | 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '3xl';
+export type AvatarSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '3xl';
 
 const SIZE_MAP: Record<AvatarSize, string> = {
   xs: 'w-8 h-8',
@@ -87,21 +88,63 @@ export function Avatar({
   );
 }
 
-/** Avatar van een speler uit de friends-map van een view; verborgen als revealed false of de speler onbekend is */
+// Duo: elk lid een maat kleiner dan een losse avatar.
+// Klein: overlappend. Vanaf xl (tv): naast elkaar met een gouden "&".
+const DUO: Record<AvatarSize, { member: AvatarSize; overlap?: string; amp?: string }> = {
+  xs: { member: 'xs', overlap: '-ml-3' },
+  sm: { member: 'xs', overlap: '-ml-2.5' },
+  md: { member: 'sm', overlap: '-ml-3' },
+  lg: { member: 'md', overlap: '-ml-3' },
+  xl: { member: 'lg', amp: 'w-7 h-7 text-xs -mx-3' },
+  '2xl': { member: 'xl', amp: 'w-9 h-9 text-base -mx-4' },
+  '3xl': { member: '2xl', amp: 'w-10 h-10 text-lg -mx-5' }
+};
+
+function Duo({ size, label, className, render }: { size: AvatarSize; label: string; className: string; render: (i: 0 | 1, size: AvatarSize, className: string) => ReactNode }) {
+  const { member, overlap = '', amp } = DUO[size];
+  const ring = 'ring-2 ring-[#141928]';
+  return (
+    <div className={`flex items-center justify-center shrink-0 select-none ${className}`} role="img" aria-label={label}>
+      {render(0, member, ring)}
+      {amp && (
+        <div
+          className={`${amp} rounded-full bg-[#111524] border border-[#F2C94C]/60 flex items-center justify-center font-display font-extrabold text-[#F2C94C] shrink-0 z-10 shadow-lg shadow-black/60`}
+        >
+          &amp;
+        </div>
+      )}
+      {render(1, member, `${ring} ${overlap}`)}
+    </div>
+  );
+}
+
+/**
+ * Avatar van een speler of stel uit de friends-map van een view; verborgen als revealed false of het id onbekend is.
+ * couple: toon verborgen als duo (het id is dan nog niet bekend).
+ */
 export function Face({
   friends,
   id,
   size = 'md',
   revealed = true,
+  couple = false,
   className = ''
 }: {
   friends: Friends;
   id: string | null;
   size?: AvatarSize;
   revealed?: boolean;
+  couple?: boolean;
   className?: string;
 }) {
   const f = id ? friends[id] : undefined;
-  if (!revealed || !f || !id) return <HiddenAvatar size={size} className={className} />;
+  if (!revealed || !f || !id) {
+    if (!couple) return <HiddenAvatar size={size} className={className} />;
+    return <Duo size={size} label="Verborgen stel" className={className} render={(_, s, c) => <HiddenAvatar size={s} className={c} />} />;
+  }
+  const members = f.members;
+  if (members) {
+    return <Duo size={size} label={f.name} className={className} render={(i, s, c) => <Face friends={friends} id={members[i]} size={s} className={c} />} />;
+  }
   return <Avatar avatar={f.avatar} name={f.name} id={id} size={size} className={className} />;
 }

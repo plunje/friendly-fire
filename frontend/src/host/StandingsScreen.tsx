@@ -11,13 +11,13 @@ export default function StandingsScreen({ view }: { view: HostView }) {
         <h2 className="font-display text-3xl font-extrabold text-[#F6F4EE] mt-0.5">Tussenstand</h2>
       </div>
 
-      <div className={`grid gap-2.5 ${view.standings.length > 10 ? 'grid-cols-3' : 'grid-cols-1 md:grid-cols-2'}`}>
+      <div className={`grid gap-x-3.5 ${view.standings.length > 10 ? 'grid-cols-2 gap-y-1.5' : 'grid-cols-1 md:grid-cols-2 gap-y-2.5'}`}>
         {view.standings.map((row) => {
           const leader = row.rank === 1;
           return (
             <div
               key={row.playerId}
-              className={`rounded-2xl px-4 ${view.standings.length > 10 ? 'py-2' : 'py-3'} border flex items-center justify-between gap-3 ${leader ? 'bg-[#1D2337] border-[#F2C94C]/55' : 'bg-[#141928] border-white/8'}`}
+              className={`rounded-2xl px-4 ${view.standings.length > 10 ? 'py-1' : 'py-3'} border flex items-center justify-between gap-3 ${leader ? 'bg-[#1D2337] border-[#F2C94C]/55' : 'bg-[#141928] border-white/8'}`}
             >
               <div className="flex items-center gap-3 min-w-0">
                 <div

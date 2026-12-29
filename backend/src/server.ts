@@ -7,8 +7,10 @@ import { Hono } from 'hono';
 import { serve } from '@hono/node-server';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { streamSSE } from 'hono/streaming';
-import { HOST_TOKEN, PLAYERS, playerByToken } from './config/players';
+import { HOST_TOKEN, PLAYERS, playerByToken, playerPath } from './config/players';
+import { COUPLES } from './config/couples';
 import { QUESTIONS } from './config/questions';
+import { RANK_MODE } from './config/settings';
 import { Game, HostAction } from './game';
 import { exportJson, rowsCsv, summaryCsv } from './prerank';
 import { loadPreRanks, loadState, savePreRanks, saveState } from './store';
@@ -19,6 +21,8 @@ const DEV = process.argv.includes('--dev');
 const FRONTEND_DIST = path.resolve(__dirname, __filename.endsWith('.ts') ? '../../frontend/dist' : '../../../frontend/dist');
 
 const game = new Game(PLAYERS, QUESTIONS, {
+  couples: COUPLES,
+  rankMode: RANK_MODE,
   persist: saveState,
   initial: loadState(),
   preRanks: loadPreRanks(),
@@ -76,7 +80,7 @@ app.post('/api/player/:token/prerank', async (c) => {
 
 app.get('/api/host/:token/prerankings', (c) => {
   if (c.req.param('token') !== HOST_TOKEN) return c.json(unknownToken, 404);
-  const data = exportJson(game.preRanks, PLAYERS, QUESTIONS, Date.now());
+  const data = exportJson(game.preRanks, PLAYERS, QUESTIONS, Date.now(), COUPLES, RANK_MODE);
   if (c.req.query('download')) c.header('Content-Disposition', 'attachment; filename="vooraf-rankings.json"');
   return c.json(data);
 });
@@ -85,14 +89,14 @@ app.get('/api/host/:token/prerankings.csv', (c) => {
   if (c.req.param('token') !== HOST_TOKEN) return c.json(unknownToken, 404);
   c.header('Content-Type', 'text/csv; charset=utf-8');
   c.header('Content-Disposition', 'attachment; filename="vooraf-rankings.csv"');
-  return c.body(rowsCsv(game.preRanks, PLAYERS, QUESTIONS));
+  return c.body(rowsCsv(game.preRanks, [...PLAYERS, ...COUPLES], QUESTIONS));
 });
 
 app.get('/api/host/:token/prerankings-samenvatting.csv', (c) => {
   if (c.req.param('token') !== HOST_TOKEN) return c.json(unknownToken, 404);
   c.header('Content-Type', 'text/csv; charset=utf-8');
   c.header('Content-Disposition', 'attachment; filename="vooraf-samenvatting.csv"');
-  return c.body(summaryCsv(game.preRanks, PLAYERS, QUESTIONS));
+  return c.body(summaryCsv(game.preRanks, [...PLAYERS, ...COUPLES], QUESTIONS));
 });
 
 app.get('/api/host/:token/events', (c) => {
@@ -104,7 +108,7 @@ app.post('/api/host/:token/action', async (c) => {
   if (c.req.param('token') !== HOST_TOKEN) return c.json(unknownToken, 404);
   const body = await c.req.json().catch(() => ({}));
   const action = body.action as HostAction;
-  if (!['next', 'back', 'skip', 'reset', 'reveal_all'].includes(action)) return c.json({ error: 'invalid_action' }, 409);
+  if (!['next', 'back', 'skip', 'reset', 'reveal_all', 'reveal_top3'].includes(action)) return c.json({ error: 'invalid_action' }, 409);
   const error = game.hostAction(action);
   if (error) return c.json({ error }, 409);
   return c.json({ ok: true });
@@ -115,7 +119,7 @@ app.get('/api/health', (c) => c.json({ ok: true, version: process.env.APP_VERSIO
 
 app.all('/api/*', (c) => c.json({ error: 'not_found' }, 404));
 
-// Gebouwde frontend + SPA-fallback, zodat /p/<token> en /host/<token> index.html krijgen
+// Gebouwde frontend + SPA-fallback, zodat /p/<token>/<id> en /host/<token> index.html krijgen
 app.use('/assets/*', serveStatic({ root: path.relative(process.cwd(), FRONTEND_DIST) }));
 app.get('*', (c) => {
   const index = path.join(FRONTEND_DIST, 'index.html');
@@ -136,6 +140,6 @@ serve({ fetch: app.fetch, port: PORT }, () => {
   const base = process.env.PUBLIC_URL ?? `http://${lanAddress()}:${DEV ? 5173 : PORT}`;
   console.log(`\nFriendly Fire draait op poort ${PORT}${DEV ? ' (dev: open de links via Vite op :5173)' : ''}\n`);
   console.log(`Presentatiescherm: ${base}/host/${HOST_TOKEN}\n`);
-  for (const p of PLAYERS) console.log(`  ${p.name.padEnd(12)} ${base}/p/${p.token}`);
-  console.log(`\nStand: fase ${game.state.phase}, vraag ${game.state.questionIndex + 1} van ${QUESTIONS.length}\n`);
+  for (const p of PLAYERS) console.log(`  ${p.name.padEnd(12)} ${base}${playerPath(p)}`);
+  console.log(`\nStand: fase ${game.state.phase}, vraag ${game.state.questionIndex + 1} van ${QUESTIONS.length}, ${RANK_MODE === 'all' ? 'alle opties' : 'selectie'} per vraag\n`);
 });

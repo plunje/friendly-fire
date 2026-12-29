@@ -20,17 +20,17 @@ export default function WaitScreen({ view }: { view: HostView }) {
         <p className="text-base text-[#A5ACBF]">
           {teaser
             ? 'Via hun persoonlijke link vullen vrienden nu anoniem hun vooraf-ranking in, met opmerkingen. Klik op "Open lobby" zodra de groep voor de tv zit.'
-            : 'Elke vraag gaat over 4 vrienden uit de groep. Zet ze razendsnel in de juiste volgorde op je mobiel.'}
+            : 'Elke vraag gaat over een groep vrienden of stellen. Zet ze op je mobiel allemaal razendsnel in de juiste volgorde.'}
         </p>
       </div>
 
-      <div className={`grid gap-3 ${compact ? 'grid-cols-6' : 'grid-cols-2 sm:grid-cols-5'}`}>
+      <div className={`grid gap-3 ${compact ? 'grid-cols-8' : 'grid-cols-2 sm:grid-cols-5'}`}>
         {view.players.map((p) => (
           <div
             key={p.id}
-            className={`rounded-2xl bg-[#151A2A] border border-white/8 flex items-center gap-2.5 ${compact ? 'p-2.5' : 'p-3.5 flex-col text-center'}`}
+            className={`rounded-2xl bg-[#151A2A] border border-white/8 flex items-center flex-col text-center ${compact ? 'p-2 gap-1.5' : 'p-3.5 gap-2.5'}`}
           >
-            <Face friends={view.friends} id={p.id} size={compact ? 'md' : 'lg'} />
+            <Face friends={view.friends} id={p.id} size="lg" />
             <div className="min-w-0">
               <div className="font-display font-bold text-sm text-[#F6F4EE]">{p.name}</div>
               {teaser ? (
@@ -38,7 +38,7 @@ export default function WaitScreen({ view }: { view: HostView }) {
                   {view.preRankCounts?.[p.id] ?? 0}/{view.questionCount} ingevuld
                 </div>
               ) : p.joined ? (
-                <div className={`text-[11px] font-medium text-emerald-400 mt-0.5 flex items-center gap-1 ${compact ? '' : 'justify-center'}`}>
+                <div className="text-[11px] font-medium text-emerald-400 mt-0.5 flex items-center gap-1 justify-center">
                   <Check className="w-3 h-3" />
                   Link geopend
                 </div>

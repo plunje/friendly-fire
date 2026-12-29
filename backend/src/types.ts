@@ -3,6 +3,12 @@
 
 export type Phase = 'teaser' | 'lobby' | 'question' | 'reveal' | 'standings' | 'final';
 export type QuestionKind = 'fixed' | 'group';
+/** waar een vraag over gaat: losse deelnemers of stellen */
+export type QuestionTarget = 'players' | 'couples';
+/** alle opties van een vraag rangschikken, of een selectie (config/settings.ts) */
+export type RankMode = 'all' | 'selection';
+/** volgorde aantikken of slepen; één manier voor het hele spel */
+export type InputMode = 'tap' | 'drag';
 
 export type HairStyle = 'spiky' | 'bob' | 'curly' | 'bun' | 'cap' | 'wavy' | 'quiff' | 'braids' | 'bald' | 'pixie';
 export type Accessory =
@@ -30,13 +36,16 @@ export interface Avatar {
 
 export interface Friend {
   name: string;
+  /** bij een stel die van het eerste lid; alleen bgTone wordt gebruikt */
   avatar: Avatar;
+  /** alleen bij een stel: speler-id's van de twee leden */
+  members?: [string, string];
 }
 
-/** speler-id → naam en avatar */
+/** speler-id of stel-id → naam en avatar */
 export type Friends = Record<string, Friend>;
 
-/** id = index van het element in de config; playerId = wie het element is */
+/** id = index van het element in de config; playerId = wie het element is (stel-id bij target 'couples') */
 export interface ViewItem {
   id: number;
   playerId: string;
@@ -61,10 +70,13 @@ export interface RevealView {
   text: string;
   subtitle?: string;
   kind: QuestionKind;
+  target: QuestionTarget;
   labels?: [string, string];
   hasQuips: boolean;
   step: number;
   steps: number;
+  /** de host kan doorspringen naar de top 3 (actie reveal_top3) */
+  canJumpToTop3: boolean;
   complete: boolean;
   /** plek 1 eerst; leeg als er geen juiste volgorde is (groepsvraag zonder antwoorden) */
   places: RevealPlace[];
@@ -72,7 +84,7 @@ export interface RevealView {
 
 /** Eén vooraf-ranking van één deelnemer voor één vraag */
 export interface PreRankEntry {
-  /** speler-id's, plek 1 eerst; minstens 3 */
+  /** speler- of stel-id's, plek 1 eerst; bij 'all' alle opties van de vraag, bij 'selection' minstens 3 */
   order: string[];
   /** speler-id → opmerking; alleen voor id's in order */
   notes: Record<string, string>;
@@ -87,6 +99,9 @@ export interface PreRankQuestion {
   id: string;
   text: string;
   subtitle?: string;
+  target: QuestionTarget;
+  /** id's waaruit de deelnemer kiest */
+  options: string[];
   labels?: [string, string];
 }
 
@@ -111,6 +126,7 @@ export interface PreRankSummaryRow {
 export interface PreRankExport {
   exportedAt: number;
   players: { id: string; name: string }[];
+  couples: { id: string; name: string }[];
   /** speler-id → aantal ingevulde vragen (alleen hoeveel, niet wat) */
   filled: Record<string, number>;
   questions: {
@@ -119,6 +135,8 @@ export interface PreRankExport {
     id: string;
     text: string;
     subtitle?: string;
+    /** null: vraag staat niet meer in de config */
+    target: QuestionTarget | null;
     submissions: number;
     /** gesorteerd op inhoud, niet op invuller of tijd */
     entries: PreRankAnonEntry[];
@@ -133,10 +151,12 @@ export interface PlayerView {
   phase: Phase;
   questionNumber: number;
   questionCount: number;
+  input: InputMode;
   question?: {
     text: string;
     subtitle?: string;
     kind: QuestionKind;
+    target: QuestionTarget;
     labels?: [string, string];
     items: ViewItem[];
     startedAt: number;
@@ -157,7 +177,7 @@ export interface PlayerView {
   playerCount: number;
   standings: StandingRow[];
   /** alleen in de teaser: vooraf ranken */
-  preRank?: { questions: PreRankQuestion[]; mine: Record<string, PreRankEntry> };
+  preRank?: { mode: RankMode; questions: PreRankQuestion[]; mine: Record<string, PreRankEntry> };
 }
 
 export interface StandingRow {
@@ -189,6 +209,7 @@ export interface HostView {
     text: string;
     subtitle?: string;
     kind: QuestionKind;
+    target: QuestionTarget;
     labels?: [string, string];
     items: ViewItem[];
     startedAt: number;

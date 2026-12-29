@@ -6,20 +6,26 @@ import { post, useView } from '../lib/useView';
 import { TimerBar, useCountdown } from '../lib/Countdown';
 import { ConnectionBanner, InvalidLink, Loading, evaluate } from '../lib/ui';
 import { Avatar, Face } from '../lib/Avatar';
-import SortableList, { ListLabels, RowCard } from './SortableList';
-import PreRankBuilder from './PreRankBuilder';
+import SortableList, { ResultList } from './SortableList';
+import TapRanker from './TapRanker';
+import PreRankAll, { isComplete } from './PreRankAll';
+import PreRankSelect from './PreRankSelect';
 
 type Question = NonNullable<PlayerView['question']>;
 
-function Header({ view }: { view: PlayerView }) {
+function Header({ view, compact }: { view: PlayerView; compact: boolean }) {
   const { me } = view;
   return (
-    <div className="px-5 pt-[max(env(safe-area-inset-top),0.75rem)] pb-2.5 border-b border-white/8 flex items-center justify-between bg-[#111524]">
+    <div
+      className={`shrink-0 border-b border-white/8 flex items-center justify-between bg-[#111524] ${
+        compact ? 'px-3 pt-[max(env(safe-area-inset-top),0.375rem)] pb-1.5' : 'px-5 pt-[max(env(safe-area-inset-top),0.75rem)] pb-2.5'
+      }`}
+    >
       <div className="flex items-center gap-2.5 min-w-0">
-        <Avatar avatar={me.avatar} name={me.name} id={me.id} size="xs" />
+        <Avatar avatar={me.avatar} name={me.name} id={me.id} size="xs" className={compact ? '!w-7 !h-7 !rounded-xl' : ''} />
         <div className="min-w-0">
           <div className="font-display font-semibold text-sm text-[#F6F4EE] truncate">{me.name}</div>
-          {me.tagline && <div className="text-[11px] text-[#949BB0] truncate">{me.tagline}</div>}
+          {me.tagline && !compact && <div className="text-[11px] text-[#949BB0] truncate">{me.tagline}</div>}
         </div>
       </div>
       <div className="text-right shrink-0">
@@ -38,15 +44,19 @@ function Header({ view }: { view: PlayerView }) {
 function Teaser({ view, onPrepare }: { view: PlayerView; onPrepare: () => void }) {
   const { me } = view;
   const questions = view.preRank?.questions ?? [];
-  const saved = questions.filter((q) => view.preRank?.mine[q.id]).length;
+  const all = view.preRank?.mode === 'all';
+  const saved = questions.filter((q) => {
+    const order = view.preRank?.mine[q.id]?.order;
+    return all ? isComplete(q, order) : Boolean(order);
+  }).length;
   return (
     <div className="flex-1 flex flex-col justify-between py-3 text-center">
       <div className="space-y-2.5">
         <div className="text-xs font-medium tracking-wide text-[#F2C94C]">Oudejaarsavond · Persoonlijke link</div>
         <h2 className="font-display text-2xl font-bold text-[#F6F4EE] leading-tight">Hoi {me.name}, we spelen Friendly Fire!</h2>
         <p className="text-sm text-[#A5ACBF] leading-relaxed max-w-[300px] mx-auto">
-          Op oudejaarsavond raden we hoe de groep over elkaar denkt. Help ons alvast de vragen te maken: zet per vraag
-          minstens 3 vrienden in volgorde, en schrijf er gerust een (gemene) opmerking bij.
+          Op oudejaarsavond raden we hoe de groep over elkaar denkt. Zet alvast per vraag {all ? 'alle' : 'minstens 3'} vrienden
+          (of stellen) in volgorde, liefst met een prikkelende opmerking. Die gebruiken we op de avond zelf, zonder jouw naam.
         </p>
       </div>
       <div className="my-4 flex flex-col items-center gap-2.5">
@@ -92,7 +102,7 @@ function Lobby({ view }: { view: PlayerView }) {
         <p className="text-sm text-[#949BB0] max-w-[260px] mx-auto">Je bent binnen. Wacht tot de presentator de eerste vraag start.</p>
       </div>
       <div className="w-full rounded-2xl bg-[#151A2A] border border-white/8 p-3.5 text-xs text-[#A5ACBF]">
-        Tip: sleep de 4 vrienden straks snel in volgorde en druk op Bevestig voor snelheidsbonus.
+        Tip: {view.input === 'drag' ? 'sleep de vrienden of stellen straks snel in' : 'tik de vrienden of stellen straks snel aan in'} de juiste volgorde en druk op Bevestig voor snelheidsbonus.
       </div>
     </div>
   );
@@ -101,10 +111,11 @@ function Lobby({ view }: { view: PlayerView }) {
 function QuestionHeader({ view, q, clockOffset }: { view: PlayerView; q: Question; clockOffset: number }) {
   const { left, fraction, urgent } = useCountdown(q.startedAt, q.deadline, clockOffset);
   return (
-    <div className="space-y-2">
-      <div className="flex items-center justify-between text-xs">
+    <div className="space-y-1.5 shrink-0">
+      <div className="flex items-center justify-between text-xs leading-none">
         <span className="text-[#949BB0] font-medium">
-          Vraag {view.questionNumber} van {view.questionCount} · {q.kind === 'fixed' ? 'Feit' : 'Groep'}
+          Vraag {view.questionNumber} van {view.questionCount} · {q.target === 'couples' && 'Stellen · '}
+          {q.kind === 'fixed' ? 'Feit' : 'Groep'}
         </span>
         <span className={`font-mono font-bold tabular-nums flex items-center gap-1 ${urgent ? 'text-rose-400' : 'text-[#F2C94C]'}`}>
           <Clock className="w-3.5 h-3.5" />
@@ -112,13 +123,17 @@ function QuestionHeader({ view, q, clockOffset }: { view: PlayerView; q: Questio
         </span>
       </div>
       <TimerBar fraction={fraction} urgent={urgent} />
-      <h2 className="font-display text-[17px] font-bold text-[#F6F4EE] leading-snug pt-0.5">{q.text}</h2>
+      <h2 className="font-display text-[15px] small:text-[13px] font-bold text-[#F6F4EE] leading-tight">{q.text}</h2>
     </div>
   );
 }
 
 function AnswerForm({ token, view, q, clockOffset }: { token: string; view: PlayerView; q: Question; clockOffset: number }) {
-  const [items, setItems] = useState<ViewItem[]>(q.items);
+  const drag = view.input === 'drag';
+  const [items, setItems] = useState<ViewItem[]>(q.items); // slepen: de volgorde zelf
+  const [picked, setPicked] = useState<number[]>([]); // tikken: gekozen id's
+  const [cards] = useState(q.items); // vaste kaarten, ook als er een nieuwe view binnenkomt
+  const missing = drag ? 0 : cards.length - picked.length;
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { left } = useCountdown(q.startedAt, q.deadline, clockOffset);
@@ -127,23 +142,27 @@ function AnswerForm({ token, view, q, clockOffset }: { token: string; view: Play
   const submit = async () => {
     setSending(true);
     setError(null);
-    const res = await post(`/api/player/${token}/answer`, { questionIndex: view.questionNumber - 1, order: items.map((i) => i.id) });
+    const res = await post(`/api/player/${token}/answer`, { questionIndex: view.questionNumber - 1, order: drag ? items.map((i) => i.id) : picked });
     setSending(false);
     if (!res.ok && res.error !== 'already_answered') setError(res.error === 'not_accepting' ? 'Te laat!' : 'Dat ging mis, probeer nog eens');
   };
 
   return (
     <>
-      <SortableList items={items} friends={view.friends} onChange={setItems} labels={q.labels} disabled={timeUp} />
-      <div className="pt-1">
-        {error && <div className="text-center text-sm text-rose-400 font-semibold mb-2">{error}</div>}
+      {drag ? (
+        <SortableList items={items} friends={view.friends} onChange={setItems} labels={q.labels} disabled={timeUp} />
+      ) : (
+        <TapRanker items={cards} picked={picked} friends={view.friends} onChange={setPicked} labels={q.labels} disabled={timeUp || sending} />
+      )}
+      <div className="shrink-0">
+        {error && <div className="text-center text-sm text-rose-400 font-semibold mb-1.5">{error}</div>}
         <button
           type="button"
           onClick={submit}
-          disabled={sending || timeUp}
-          className="w-full min-h-[48px] rounded-2xl bg-[#F2C94C] hover:bg-[#F5D46B] active:scale-[0.98] text-[#0A0C12] font-display font-bold text-base transition-all cursor-pointer disabled:opacity-40"
+          disabled={sending || timeUp || missing > 0}
+          className="w-full h-12 small:h-11 rounded-2xl bg-[#F2C94C] hover:bg-[#F5D46B] active:scale-[0.98] text-[#0A0C12] font-display font-bold text-base transition-all cursor-pointer disabled:opacity-40"
         >
-          {timeUp ? 'Tijd is op' : sending ? 'Versturen…' : 'Bevestig volgorde'}
+          {timeUp ? 'Tijd is op' : sending ? 'Versturen…' : missing > 0 ? `Kies nog ${missing}` : 'Bevestig volgorde'}
         </button>
       </div>
     </>
@@ -152,6 +171,7 @@ function AnswerForm({ token, view, q, clockOffset }: { token: string; view: Play
 
 function QuestionPhase({ token, view, clockOffset }: { token: string; view: PlayerView; clockOffset: number }) {
   const q = view.question!;
+  const drag = view.input === 'drag';
   if (!q.participating) {
     return (
       <Centered icon={<Hourglass className="w-6 h-6" />} kicker={`Vraag ${view.questionNumber} loopt al`} title="Je doet mee vanaf de volgende vraag">
@@ -160,19 +180,23 @@ function QuestionPhase({ token, view, clockOffset }: { token: string; view: Play
     );
   }
   return (
-    <div className="flex-1 flex flex-col justify-between gap-3">
+    <div className="flex-1 min-h-0 flex flex-col justify-between gap-2 small:gap-1.5">
       <QuestionHeader view={view} q={q} clockOffset={clockOffset} />
       {q.myAnswer ? (
         <>
-          <SortableList
-            items={q.myAnswer.map((id) => q.items.find((i) => i.id === id)!)}
-            friends={view.friends}
-            onChange={() => {}}
-            labels={q.labels}
-            disabled
-          />
-          <div className="pt-1">
-            <div className="w-full min-h-[48px] rounded-2xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 px-4 py-2.5 flex items-center justify-center gap-2 text-sm font-semibold">
+          {drag ? (
+            <SortableList
+              items={q.myAnswer.map((id) => q.items.find((i) => i.id === id)!)}
+              friends={view.friends}
+              onChange={() => {}}
+              labels={q.labels}
+              disabled
+            />
+          ) : (
+            <TapRanker items={q.items} picked={q.myAnswer} friends={view.friends} onChange={() => {}} labels={q.labels} disabled />
+          )}
+          <div className="shrink-0">
+            <div className="w-full h-12 small:h-11 rounded-2xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 px-4 py-2.5 flex items-center justify-center gap-2 text-sm font-semibold">
               <Check className="w-4 h-4 shrink-0" />
               <span>Ingediend — wacht op de rest</span>
             </div>
@@ -200,7 +224,7 @@ function Centered({ icon, kicker, title, children }: { icon: ReactNode; kicker: 
 
 function MyStanding({ view }: { view: PlayerView }) {
   return (
-    <div className="rounded-2xl bg-[#141826] border border-white/8 px-4 py-3 flex items-center justify-between text-xs">
+    <div className="shrink-0 rounded-xl bg-[#141826] border border-white/8 px-3.5 py-2 flex items-center justify-between text-xs">
       <span className="text-[#949BB0]">Jouw tussenstand</span>
       <span className="font-mono font-bold text-[#F6F4EE] tabular-nums">
         {view.myRank}e van {view.playerCount} · {view.myTotal} pnt
@@ -235,12 +259,14 @@ function RevealPhase({ view }: { view: PlayerView }) {
         {r.myOrder && (
           <div className="w-full rounded-2xl bg-[#151A2A] border border-white/8 p-3 text-left">
             <div className="text-xs text-[#949BB0] mb-2">Jouw ingediende volgorde</div>
-            <div className="flex items-start justify-between gap-1.5">
+            {/* van boven naar beneden lezen: eerst de linkerkolom */}
+            <div className="grid grid-flow-col gap-1.5 grid-cols-2" style={{ gridTemplateRows: `repeat(${Math.ceil(n / 2)}, auto)` }}>
               {r.myOrder.map((pid, i) => (
-                <div key={pid} className="flex flex-col items-center gap-1 flex-1 min-w-0">
-                  <span className="text-[10px] font-mono text-[#949BB0]">#{i + 1}</span>
-                  <Face friends={view.friends} id={pid} size="xs" />
-                  <span className="text-[11px] text-[#F6F4EE] truncate max-w-full">{view.friends[pid]?.name}</span>
+                <div key={pid} className="flex items-center gap-1.5 min-w-0 rounded-xl bg-[#111524] border border-white/6 px-1.5 py-1.5">
+                  <span className="text-[11px] font-mono text-[#949BB0] shrink-0">{i + 1}</span>
+                  {/* stellen zonder duo: anders passen lange namen niet */}
+                  {r.target !== 'couples' && <Face friends={view.friends} id={pid} size="xs" className="!w-6 !h-6 !rounded-lg" />}
+                  <span className="text-xs text-[#F6F4EE] truncate">{view.friends[pid]?.name}</span>
                 </div>
               ))}
             </div>
@@ -253,31 +279,29 @@ function RevealPhase({ view }: { view: PlayerView }) {
   const score = view.myResult;
   const evals = r.myOrder && r.correctOrder ? evaluate(r.myOrder, r.correctOrder) : null;
   return (
-    <div className="flex-1 flex flex-col justify-between gap-3">
-      <div className="rounded-2xl bg-[#151B2B] border border-white/10 p-4 text-center space-y-1.5">
-        <div className="text-xs font-medium text-[#949BB0]">Jouw resultaat · Vraag {view.questionNumber}</div>
-        {score ? (
-          <>
-            <div className="font-display text-4xl font-extrabold text-[#F2C94C] tabular-nums">+{score.total}</div>
-            <div className="text-xs text-[#C7C3B8] font-mono tabular-nums">
-              {score.positionPoints} plekpunten · +{score.speedBonus} snelheid
-            </div>
-          </>
-        ) : (
-          <>
-            <div className="font-display text-2xl font-bold text-rose-400">Geen antwoord</div>
-            <div className="text-xs text-[#949BB0]">0 punten deze ronde</div>
-          </>
-        )}
+    <div className="flex-1 min-h-0 flex flex-col justify-between gap-2 small:gap-1.5">
+      <div className="shrink-0 rounded-2xl bg-[#151B2B] border border-white/10 px-3.5 py-2 flex items-center justify-between gap-2">
+        <div>
+          <div className="text-[11px] font-medium text-[#949BB0]">Jouw resultaat · Vraag {view.questionNumber}</div>
+          {score ? (
+            <div className="font-display text-2xl font-extrabold text-[#F2C94C] tabular-nums leading-tight">+{score.total}</div>
+          ) : (
+            <div className="font-display text-lg font-bold text-rose-400 leading-tight">Geen antwoord</div>
+          )}
+        </div>
+        <div className="text-right text-[11px] font-mono tabular-nums text-[#C7C3B8] leading-relaxed">
+          {score ? (
+            <>
+              {score.positionPoints} plekpunten
+              <br />+{score.speedBonus} snelheid
+            </>
+          ) : (
+            '0 punten'
+          )}
+        </div>
       </div>
       {r.myOrder && evals && (
-        <ListLabels labels={r.labels} count={r.myOrder.length}>
-          <div className="flex flex-col gap-2">
-            {r.myOrder.map((pid, i) => (
-              <RowCard key={pid} friends={view.friends} playerId={pid} index={i} evaluation={evals[i]} />
-            ))}
-          </div>
-        </ListLabels>
+        <ResultList order={r.myOrder} evals={evals} friends={view.friends} labels={r.labels} />
       )}
       <MyStanding view={view} />
     </div>
@@ -349,15 +373,25 @@ export default function PlayerPage({ token }: { token: string }) {
   }, [phase]);
   if (status === 'invalid') return <InvalidLink />;
   if (!view) return <Loading />;
+  const PreRank = view.preRank?.mode === 'all' ? PreRankAll : PreRankSelect;
 
+  // vraag en onthulling vullen precies het zichtbare scherm, zodat de knop altijd in beeld is. Alleen als er echt te weinig
+  // hoogte is (telefoon op zijn kant) kun je scrollen.
+  const fit = view.phase === 'question' || view.phase === 'reveal';
   return (
-    <div className="min-h-dvh max-w-[430px] mx-auto flex flex-col bg-[#0D101A]">
+    <div className={`${fit ? 'h-dvh' : 'min-h-dvh'} max-w-[430px] mx-auto flex flex-col bg-[#0D101A]`}>
       <ConnectionBanner status={status} />
-      <Header view={view} />
-      <div className="flex-1 flex flex-col p-4 pb-[max(env(safe-area-inset-bottom),1rem)]">
+      <Header view={view} compact={fit} />
+      <div
+        className={`flex-1 flex flex-col ${
+          fit
+            ? 'min-h-0 overflow-y-auto px-3 pt-2.5 pb-[max(env(safe-area-inset-bottom),0.625rem)] *:min-h-[440px]'
+            : 'p-4 pb-[max(env(safe-area-inset-bottom),1rem)]'
+        }`}
+      >
         {view.phase === 'teaser' &&
           (preparing && view.preRank ? (
-            <PreRankBuilder token={token} view={view} onBack={() => setPreparing(false)} />
+            <PreRank token={token} view={view} onBack={() => setPreparing(false)} />
           ) : (
             <Teaser view={view} onPrepare={() => setPreparing(true)} />
           ))}

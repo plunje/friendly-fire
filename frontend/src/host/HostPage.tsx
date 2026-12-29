@@ -11,7 +11,7 @@ import StandingsScreen from './StandingsScreen';
 import FinalScreen from './FinalScreen';
 import SubmissionsScreen from './SubmissionsScreen';
 
-type Action = 'next' | 'back' | 'skip' | 'reset' | 'reveal_all';
+type Action = 'next' | 'back' | 'skip' | 'reset' | 'reveal_all' | 'reveal_top3';
 
 /** Waar de host een stap terug kan (zelfde regels als hostAction('back') op de server) */
 function canGoBack(view: HostView): boolean {
@@ -36,9 +36,9 @@ function phaseLabel(view: HostView): string {
     case 'lobby':
       return 'Wachtkamer';
     case 'question':
-      return `${q} · ${view.question?.kind === 'group' ? 'Groepsvolgorde' : 'Vaste volgorde'}`;
+      return `${q} · ${view.question?.target === 'couples' ? 'Stellen · ' : ''}${view.question?.kind === 'group' ? 'Groepsvolgorde' : 'Vaste volgorde'}`;
     case 'reveal':
-      return `Onthulling · ${q}`;
+      return `Onthulling · ${q}${view.reveal?.target === 'couples' ? ' · Stellen' : ''}`;
     case 'standings':
       return `Tussenstand na vraag ${view.questionNumber}`;
     case 'final':
@@ -50,7 +50,7 @@ function phaseLabel(view: HostView): string {
 function revealLabel(r: NonNullable<HostView['reveal']>): string {
   const n = r.places.length;
   if (r.hasQuips) {
-    if (r.step % 2 === 1) return 'Onthul avatar';
+    if (r.step % 2 === 1) return r.target === 'couples' ? 'Onthul stel' : 'Onthul avatar';
     return `Toon zin voor plek ${n - r.step / 2}`;
   }
   return `Onthul plek ${n - r.step}`;
@@ -107,6 +107,7 @@ function Controls({ view, act, submissions, setSubmissions }: { view: HostView; 
       if (!r.complete)
         return (
           <>
+            {r.canJumpToTop3 && <GhostButton onClick={() => act('reveal_top3')}>Naar top 3</GhostButton>}
             <GhostButton onClick={() => act('reveal_all')}>Onthul alles</GhostButton>
             <GoldButton onClick={() => act('next')}>
               <Eye className="w-4 h-4" />
@@ -175,14 +176,16 @@ export default function HostPage({ token }: { token: string }) {
   let screen: ReactNode = null;
   if (view.phase === 'teaser' || view.phase === 'lobby') screen = showSubmissions ? <SubmissionsScreen token={token} view={view} /> : <WaitScreen view={view} />;
   if (view.phase === 'question' && view.question) screen = <QuestionScreen view={view} clockOffset={clockOffset} />;
-  if (view.phase === 'reveal' && view.reveal) screen = <RevealScreen view={view} />;
+  if (view.phase === 'reveal' && view.reveal) screen = <RevealScreen view={view} onNext={() => act('next')} />;
   if (view.phase === 'standings') screen = <StandingsScreen view={view} />;
   if (view.phase === 'final') screen = <FinalScreen view={view} />;
 
+  // vraag en onthulling vullen precies het scherm en scrollen nooit, ook niet met 8 opties en 16 spelers
+  const fixed = view.phase === 'question' || view.phase === 'reveal';
   return (
-    <div style={{ zoom, minHeight: height }} className="flex flex-col bg-[#0D101A]">
+    <div style={fixed ? { zoom, height } : { zoom, minHeight: height }} className={`flex flex-col bg-[#0D101A] ${fixed ? 'overflow-hidden' : ''}`}>
       <ConnectionBanner status={status} />
-      <div className="px-6 py-4 border-b border-white/8 bg-[#111524] flex items-center justify-between gap-6">
+      <div className={`px-6 ${fixed ? 'py-2.5' : 'py-4'} shrink-0 border-b border-white/8 bg-[#111524] flex items-center justify-between gap-6`}>
         <div className="flex items-center gap-3 min-w-0">
           <span className="font-display font-bold text-lg tracking-tight text-[#F6F4EE] whitespace-nowrap">Friendly Fire</span>
           <span className="text-white/25" aria-hidden="true">
@@ -210,7 +213,7 @@ export default function HostPage({ token }: { token: string }) {
           )}
         </div>
       </div>
-      <div className="flex-1 p-6 lg:p-8 flex flex-col justify-between gap-6">{screen}</div>
+      <div className={`flex-1 px-6 lg:px-8 flex flex-col justify-between ${fixed ? 'min-h-0 py-4 gap-3' : 'py-6 lg:py-8 gap-6'}`}>{screen}</div>
     </div>
   );
 }

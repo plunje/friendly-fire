@@ -108,3 +108,72 @@ describe('vooraf ranken', () => {
     expect(JSON.stringify(exportJson(swapped, players, questions, 0).questions)).toBe(JSON.stringify(ex.questions));
   });
 });
+
+describe('stellen, opties en RANK_MODE', () => {
+  const couples = [
+    { id: 'a-b', name: 'A & B', members: ['a', 'b'] as [string, string] },
+    { id: 'c-d', name: 'C & D', members: ['c', 'd'] as [string, string] },
+    { id: 'e-x', name: 'Zoë & X', members: ['e', 'a'] as [string, string] }
+  ];
+  const qs: ConfiguredQuestion[] = [
+    { id: 'stel', text: 'Welk stel?', kind: 'fixed', target: 'couples', items: ['a-b', 'c-d', 'e-x'], seconds: 30 },
+    { id: 'beperkt', text: 'Wie?', kind: 'fixed', options: ['a', 'b', 'c', 'd'], items: ['a', 'b', 'c', 'd'], seconds: 30 }
+  ];
+  const invalid = { error: 'invalid_prerank' };
+
+  test('alleen opties van de vraag worden aangenomen', () => {
+    const g = new Game(players, qs, { couples });
+    expect(g.submitPreRank('a', { questionId: 'stel', order: ['c-d', 'a-b', 'e-x'], notes: { 'a-b': 'samen' } })).toHaveProperty('savedAt');
+    expect(g.playerView('a').preRank!.mine.stel.notes).toEqual({ 'a-b': 'samen' });
+    expect(g.submitPreRank('a', { questionId: 'stel', order: ['a-b', 'c-d', 'e'] })).toEqual(invalid);
+    expect(g.submitPreRank('a', { questionId: 'beperkt', order: ['a', 'b', 'e'] })).toEqual(invalid);
+    expect(g.submitPreRank('a', null)).toEqual(invalid);
+  });
+
+  test('selection: 3 is genoeg; all: alle opties verplicht', () => {
+    const three = { questionId: 'beperkt', order: ['a', 'b', 'c'] };
+    const selection = new Game(players, qs, { couples });
+    expect(selection.submitPreRank('a', three)).toHaveProperty('savedAt');
+    expect(selection.hostView().preRankCounts!.a).toBe(1);
+    expect(selection.playerView('a').preRank!.mode).toBe('selection');
+
+    const all = new Game(players, qs, { couples, rankMode: 'all' });
+    expect(all.playerView('a').preRank!.mode).toBe('all');
+    expect(all.submitPreRank('a', three)).toEqual(invalid);
+    expect(all.submitPreRank('a', { questionId: 'beperkt', order: ['a', 'b', 'c', 'd'] })).toHaveProperty('savedAt');
+    expect(all.hostView().preRankCounts!.a).toBe(1);
+  });
+
+  test('all: kortere ranking van vóór het omzetten blijft bewaard maar telt niet als ingevuld', () => {
+    const entry = { order: ['c', 'a', 'b'], notes: { c: 'altijd' }, savedAt: 1 };
+    const g = new Game(players, qs, { couples, rankMode: 'all', preRanks: { a: { beperkt: entry } } });
+    expect(g.playerView('a').preRank!.mine.beperkt).toEqual(entry);
+    expect(g.hostView().preRankCounts!.a).toBe(0);
+    const ex = exportJson(g.preRanks, players, qs, 0, couples, 'all');
+    expect(ex.filled.a).toBe(0);
+    expect(ex.questions[1].submissions).toBe(1);
+  });
+
+  test('kaartvolgorde: alle opties, per speler vast', () => {
+    const g = new Game(players, qs, { couples });
+    const options = (id: string) => g.playerView(id).preRank!.questions[1].options;
+    expect([...options('a')].sort()).toEqual(['a', 'b', 'c', 'd']);
+    expect(options('a')).toEqual(options('a'));
+    expect(new Set(players.map((p) => options(p.id).join())).size).toBeGreaterThan(1);
+  });
+
+  test('downloads tonen het stel als één naam; vervallen vragen blijven erin', () => {
+    const g = new Game(players, qs, { couples, preRanks: { b: { sauna: { order: ['a', 'c', 'd'], notes: {}, savedAt: 1 } } } });
+    g.submitPreRank('a', { questionId: 'stel', order: ['c-d', 'a-b', 'e-x'], notes: { 'a-b': 'samen' } });
+    const named = [...players, ...couples];
+    expect(rowsCsv(g.preRanks, named, qs)).toContain('1;stel;Welk stel?;1;2;A & B;samen');
+    expect(summaryCsv(g.preRanks, named, qs)).toContain('1;Welk stel?;1;C & D;1;1,0;1;');
+    const ex = exportJson(g.preRanks, players, qs, 0, couples);
+    expect(ex.couples[0]).toEqual({ id: 'a-b', name: 'A & B' });
+    expect(ex.questions.map((q) => [q.nr, q.id, q.target, q.submissions])).toEqual([
+      [1, 'stel', 'couples', 1],
+      [2, 'beperkt', 'players', 0],
+      [null, 'sauna', null, 1]
+    ]);
+  });
+});

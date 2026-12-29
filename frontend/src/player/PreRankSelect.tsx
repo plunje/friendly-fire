@@ -1,12 +1,12 @@
-// Vooraf ranken op de telefoon.
+// Vooraf ranken op de telefoon als je zelf een selectie kiest (RANK_MODE 'selection'; anders PreRankAll.tsx).
 // Geen ▲/▼; slepen via de greep (alleen daar touch-action: none) zodat de pagina
 // scrollt; auto-scroll aan de randen; minimaal 3; vragen gaan op volgorde open; concept van 1–2 in localStorage.
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { ArrowRight, Check, EyeOff, GripVertical, Lock, Plus, RotateCcw, Save, X } from 'lucide-react';
-import type { PlayerView, PreRankEntry } from '../../../backend/src/types';
+import type { PlayerView, PreRankEntry, PreRankQuestion } from '../../../backend/src/types';
 import { Face } from '../lib/Avatar';
 
-export const MIN_PRERANK = 3;
+const MIN_PRERANK = 3;
 const LONG_PRESS = 280;
 /** Geen contextmenu of tekstselectie bij lang indrukken (iOS/Android) */
 const noCallout = { WebkitTouchCallout: 'none', WebkitUserSelect: 'none' } as const;
@@ -59,6 +59,12 @@ function fromEntry(e: PreRankEntry | undefined): Draft {
   return { order: e?.order ?? [], notes: e?.notes ?? {}, dirty: false };
 }
 
+/** Concept van deze telefoon, anders wat er is opgeslagen; zonder id's die niet (meer) bij de vraag horen */
+function loadDraft(token: string, q: PreRankQuestion, entry: PreRankEntry | undefined): Draft {
+  const d = readConcept(token, q.id) ?? fromEntry(entry);
+  return { ...d, order: d.order.filter((id) => q.options.includes(id)) };
+}
+
 /** Mag dit concept naar de server? Leeg (= wissen, alleen als er iets stond) of minstens 3 */
 function saveable(d: Draft, entry: PreRankEntry | undefined) {
   return d.dirty && (d.order.length >= MIN_PRERANK || (d.order.length === 0 && Boolean(entry)));
@@ -70,7 +76,7 @@ function savedLabel(ms: number) {
   return d.toDateString() === new Date().toDateString() ? `om ${time}` : `op ${d.toLocaleDateString('nl-NL', { day: 'numeric', month: 'short' })} om ${time}`;
 }
 
-export default function PreRankBuilder({ token, view, onBack }: { token: string; view: PlayerView; onBack: () => void }) {
+export default function PreRankSelect({ token, view, onBack }: { token: string; view: PlayerView; onBack: () => void }) {
   const preRank = view.preRank as PreRank;
   const { questions, mine } = preRank;
   const friends = view.friends;
@@ -86,7 +92,7 @@ export default function PreRankBuilder({ token, view, onBack }: { token: string;
   const q = questions[qIdx];
   const entry = mine[q.id];
 
-  const [draft, setDraft] = useState<Draft>(() => readConcept(token, q.id) ?? fromEntry(entry));
+  const [draft, setDraft] = useState<Draft>(() => loadDraft(token, q, entry));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [justSaved, setJustSaved] = useState(false);
@@ -94,7 +100,7 @@ export default function PreRankBuilder({ token, view, onBack }: { token: string;
   // concept ververst vanuit de server alleen als het niet gewijzigd is
   const savedAt = entry?.savedAt ?? 0;
   useEffect(() => {
-    setDraft((d) => (d.dirty ? d : fromEntry(entry)));
+    setDraft((d) => (d.dirty ? d : loadDraft(token, q, entry)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [savedAt]);
 
@@ -153,7 +159,7 @@ export default function PreRankBuilder({ token, view, onBack }: { token: string;
     await leave();
     const nq = questions[i];
     setQIdx(i);
-    setDraft(readConcept(token, nq.id) ?? fromEntry(mine[nq.id]));
+    setDraft(loadDraft(token, nq, mine[nq.id]));
     setJustSaved(false);
     setError(null);
     window.scrollTo({ top: 0 });
@@ -339,8 +345,9 @@ export default function PreRankBuilder({ token, view, onBack }: { token: string;
   };
   const setNote = (id: string, text: string) => update(draft.order, { ...draft.notes, [id]: text });
 
-  const unused = Object.keys(friends)
-    .filter((id) => !draft.order.includes(id))
+  const couples = q.target === 'couples';
+  const unused = q.options
+    .filter((id) => friends[id] && !draft.order.includes(id))
     .sort((a, b) => friends[a].name.localeCompare(friends[b].name, 'nl'));
 
   const missing = Math.max(0, MIN_PRERANK - draft.order.length);
@@ -398,6 +405,9 @@ export default function PreRankBuilder({ token, view, onBack }: { token: string;
             {q.subtitle && ` · ${q.subtitle}`}
           </div>
           <h2 className="font-display text-[17px] font-bold text-[#F6F4EE] leading-snug">{q.text}</h2>
+          <p className="mt-1 text-xs leading-snug text-[#A5ACBF]">
+            De onderste plek is net zo leuk als de bovenste: vertel ook waarom {couples ? 'een stel' : 'iemand'} hier juist níét past.
+          </p>
         </div>
       </div>
 
@@ -426,7 +436,8 @@ export default function PreRankBuilder({ token, view, onBack }: { token: string;
         >
           {draft.order.length === 0 ? (
             <div className="flex-1 flex items-center justify-center text-center px-3 py-5 text-xs text-[#7D859B]">
-              Tik op + of houd een vriend even vast en sleep hem hierheen. Zet er minstens {MIN_PRERANK} in volgorde.
+              Tik op + of houd {couples ? 'een stel even vast en sleep het' : 'een vriend even vast en sleep hem'} hierheen. Zet er minstens{' '}
+              {MIN_PRERANK} in volgorde.
             </div>
           ) : (
             draft.order.map((id, idx) => {
@@ -457,7 +468,7 @@ export default function PreRankBuilder({ token, view, onBack }: { token: string;
                         <GripVertical className="w-4 h-4 text-[#7D859B] shrink-0" aria-hidden="true" />
                         <Face friends={friends} id={id} size="xs" />
                       </div>
-                      <span className="font-display font-semibold text-sm text-[#F6F4EE] flex-1 truncate">{f.name}</span>
+                      <span className="font-display font-semibold text-sm leading-tight text-[#F6F4EE] flex-1 min-w-0 break-words">{f.name}</span>
                       <button
                         type="button"
                         onClick={() => remove(id)}
@@ -472,7 +483,7 @@ export default function PreRankBuilder({ token, view, onBack }: { token: string;
                       value={draft.notes[id] ?? ''}
                       maxLength={280}
                       onChange={(e) => setNote(id, e.target.value)}
-                      placeholder={`Waarom ${f.name}? (optioneel)`}
+                      placeholder={`Waarom ${f.name}${idx > 0 && idx === draft.order.length - 1 && missing === 0 ? ' onderaan' : ''}? (optioneel)`}
                       className="w-full rounded-lg bg-[#0D101A] border border-white/8 focus:border-[#F2C94C]/60 focus:outline-none px-2.5 py-1.5 text-[16px] leading-5 text-[#F6F4EE] placeholder:text-[#666E85] placeholder:text-xs select-text"
                     />
                   </div>
@@ -489,17 +500,20 @@ export default function PreRankBuilder({ token, view, onBack }: { token: string;
       {/* Niet gebruikt */}
       <div className="space-y-1.5">
         <div className="flex items-center justify-between text-[11px] px-0.5 text-[#949BB0]">
-          <span>Niet gebruikt ({unused.length})</span>
+          <span>
+            Niet gebruikt ({unused.length}
+            {couples && (unused.length === 1 ? ' stel' : ' stellen')})
+          </span>
           <span>Tik + of houd vast en sleep</span>
         </div>
         <div
           ref={unusedRef}
-          className={`rounded-2xl border p-2 grid grid-cols-2 gap-1.5 transition-colors ${
+          className={`rounded-2xl border p-2 grid ${couples ? 'grid-cols-1' : 'grid-cols-2'} gap-1.5 transition-colors ${
             target?.list === 'unused' ? 'bg-[#1A2033] border-[#F2C94C]/60' : 'bg-[#0F1320] border-white/8'
           }`}
         >
           {unused.length === 0 ? (
-            <div className="col-span-2 py-3 text-center text-xs text-[#7D859B]">Iedereen staat in je volgorde.</div>
+            <div className="col-span-full py-3 text-center text-xs text-[#7D859B]">{couples ? 'Alle stellen staan' : 'Iedereen staat'} in je volgorde.</div>
           ) : (
             unused.map((id) => (
               <div
@@ -540,7 +554,7 @@ export default function PreRankBuilder({ token, view, onBack }: { token: string;
         {draft.dirty && missing > 0 && draft.order.length > 0 && (
           <div className="text-center text-[11px] text-[#7D859B]">Je concept blijft op deze telefoon bewaard tot je opslaat.</div>
         )}
-        <div className="text-center text-[11px] text-[#7D859B]">Anoniem: de organisatie ziet alleen het totaal per vraag.</div>
+        <div className="text-center text-[11px] text-[#7D859B]">Anoniem. Je opmerkingen gebruiken we op de avond zelf, zonder jouw naam.</div>
       </div>
 
       {/* Opslaan en verder: blijft onderaan in beeld (na feedback: niet helemaal naar beneden hoeven scrollen) */}
@@ -583,7 +597,7 @@ export default function PreRankBuilder({ token, view, onBack }: { token: string;
               : missing > 0 && draft.order.length > 0
                 ? `Nog ${missing} te gaan`
                 : missing > 0
-                  ? `Rank minstens ${MIN_PRERANK} vrienden`
+                  ? `Rank minstens ${MIN_PRERANK} ${couples ? 'stellen' : 'vrienden'}`
                   : draft.order.length === 0
                     ? 'Wissen opslaan'
                     : `Opslaan voor ${view.me.name}`}

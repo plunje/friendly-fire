@@ -1,10 +1,12 @@
 // De spelstand en alle fase-overgangen. Eén object in het geheugen; na elke wijziging
 // persist() en notify().
 
+import type { Couple } from './config/couples';
 import type { Player } from './config/players';
 import type { ConfiguredQuestion } from './config/questions';
-import type { Friends, HostView, Phase, PlayerView, PreRankings, RevealAnswer, RevealView, StandingRow, ViewItem } from './types';
-import { cleanPreRank, countFilled, ownPreRanks } from './prerank';
+import { TAP_FROM } from './config/settings';
+import type { Friends, HostView, InputMode, Phase, PlayerView, PreRankings, QuestionTarget, RankMode, RevealAnswer, RevealView, StandingRow, ViewItem } from './types';
+import { cleanPreRank, countFilled, optionsOf, ownPreRanks } from './prerank';
 import { Score, ZERO_SCORE, groupOrder, isPermutation, rankStandings, scoreAnswer } from './scoring';
 import { shuffle, shuffleNotIdentity } from './shuffle';
 
@@ -33,7 +35,7 @@ export interface GameState {
 
 export type AnswerError = 'not_accepting' | 'already_answered' | 'invalid_order';
 export type PreRankError = 'not_accepting' | 'invalid_prerank';
-export type HostAction = 'next' | 'back' | 'skip' | 'reset' | 'reveal_all';
+export type HostAction = 'next' | 'back' | 'skip' | 'reset' | 'reveal_all' | 'reveal_top3';
 
 export function freshState(joined: Record<string, number> = {}): GameState {
   return { phase: 'teaser', questionIndex: -1, startedAt: null, deadline: null, joined, answers: {}, results: {}, revealStep: 0 };
@@ -43,6 +45,10 @@ interface GameOptions {
   now?: () => number;
   persist?: (state: GameState) => void;
   initial?: GameState | null;
+  /** stellen voor vragen met target 'couples' */
+  couples?: Couple[];
+  /** alles of een selectie ranken; bepaalt hier alleen de regels voor het vooraf ranken */
+  rankMode?: RankMode;
   /** vooraf-rankings: eigen bestand, los van de spelstand */
   preRanks?: PreRankings;
   persistPreRanks?: (rankings: PreRankings) => void;
@@ -54,6 +60,10 @@ export class Game {
   private timer: ReturnType<typeof setTimeout> | null = null;
   private now: () => number;
   private persist: (state: GameState) => void;
+  private couples: Couple[];
+  private rankMode: RankMode;
+  /** de langste vraag bepaalt de invoer voor het hele spel */
+  private input: InputMode;
   preRanks: PreRankings;
   private persistPreRanks: (rankings: PreRankings) => void;
 
@@ -64,6 +74,9 @@ export class Game {
   ) {
     this.now = opts.now ?? Date.now;
     this.persist = opts.persist ?? (() => {});
+    this.couples = opts.couples ?? [];
+    this.rankMode = opts.rankMode ?? 'selection';
+    this.input = questions.some((q) => q.items.length >= TAP_FROM) ? 'tap' : 'drag';
     this.preRanks = opts.preRanks ?? {};
     this.persistPreRanks = opts.persistPreRanks ?? (() => {});
     this.state = opts.initial ? { ...opts.initial, revealStep: opts.initial.revealStep ?? 0 } : freshState();
@@ -109,6 +122,14 @@ export class Game {
     return q.items.length * (q.quips ? 2 : 1);
   }
 
+  /** Stap waar de top 3 begint: met zinnen staat die van plek 3 er dan, zonder zinnen is alles onder de top 3 open */
+  private top3Step(): number | null {
+    const q = this.current;
+    const n = q?.items.length ?? 0;
+    if (!q || n <= 3 || this.revealSteps() === 0) return null;
+    return q.quips ? (n - 3) * 2 + 1 : n - 3;
+  }
+
   // ---------- acties ----------
 
   join(playerId: string): void {
@@ -134,6 +155,13 @@ export class Game {
     if (action === 'reveal_all') {
       if (s.phase !== 'reveal') return 'invalid_action';
       s.revealStep = Math.max(s.revealStep, this.revealSteps());
+      this.changed();
+      return null;
+    }
+    if (action === 'reveal_top3') {
+      const target = this.top3Step();
+      if (s.phase !== 'reveal' || target === null || s.revealStep >= target) return 'invalid_action';
+      s.revealStep = target;
       this.changed();
       return null;
     }
@@ -242,7 +270,8 @@ export class Game {
   /** Vooraf-ranking opslaan; alleen in de teaser. Lege order = wissen. Reset raakt dit niet. */
   submitPreRank(playerId: string, body: unknown): { error: PreRankError } | { savedAt: number } {
     if (this.state.phase !== 'teaser') return { error: 'not_accepting' };
-    const clean = cleanPreRank(body, this.players.map((p) => p.id), this.questionIds());
+    const q = this.questions.find((x) => x.id === (body as { questionId?: unknown } | null)?.questionId);
+    const clean = q ? cleanPreRank(body, this.optionsOf(q), this.questionIds(), this.rankMode) : null;
     if (!clean) return { error: 'invalid_prerank' };
     const own = (this.preRanks[playerId] ??= {});
     let savedAt = 0;
@@ -254,6 +283,21 @@ export class Game {
     this.persistPreRanks(this.preRanks);
     for (const l of this.listeners) l();
     return { savedAt };
+  }
+
+  private targetOf(q: ConfiguredQuestion): QuestionTarget {
+    return q.target ?? 'players';
+  }
+
+  /** Waaruit deelnemers bij het vooraf ranken kiezen */
+  private optionsOf(q: ConfiguredQuestion): string[] {
+    return optionsOf(q, this.players, this.couples);
+  }
+
+  /** Vaste, neutrale kaartvolgorde per speler: verraadt de juiste volgorde niet en stuurt niet iedereen naar dezelfde eerste keus */
+  private shuffledOptions(q: ConfiguredQuestion, playerId: string): string[] {
+    const options = this.optionsOf(q);
+    return shuffle(options.length, `prerank-${q.id}-${playerId}`).map((i) => options[i]);
   }
 
   private questionIds(): string[] {
@@ -286,9 +330,11 @@ export class Game {
     return order.map((id) => ({ id, playerId: q.items[id] }));
   }
 
-  /** Naam en avatar van alle spelers; nooit tokens */
+  /** Naam en avatar van alle spelers en stellen; nooit tokens */
   private friends(): Friends {
-    return Object.fromEntries(this.players.map((p) => [p.id, { name: p.name, avatar: p.avatar }]));
+    const friends: Friends = Object.fromEntries(this.players.map((p) => [p.id, { name: p.name, avatar: p.avatar }]));
+    for (const c of this.couples) friends[c.id] = { name: c.name, avatar: friends[c.members[0]].avatar, members: c.members };
+    return friends;
   }
 
   /** Alleen wat al onthuld is. Plekken gaan open van de laatste naar plek 1. */
@@ -307,7 +353,7 @@ export class Game {
       return { rank: idx + 1, quip: quipShown ? q.quips![idx] : null, playerId: playerShown ? playerId : null };
     });
     return {
-      view: { text: q.text, subtitle: q.subtitle, kind: q.kind, labels: q.labels, hasQuips, step, steps, complete: step >= steps, places },
+      view: { text: q.text, subtitle: q.subtitle, kind: q.kind, target: this.targetOf(q), labels: q.labels, hasQuips, step, steps, canJumpToTop3: step < (this.top3Step() ?? 0), complete: step >= steps, places },
       correct
     };
   }
@@ -328,7 +374,8 @@ export class Game {
       phase: this.state.phase,
       friends: this.friends(),
       questionNumber: this.state.questionIndex + 1,
-      questionCount: this.questions.length
+      questionCount: this.questions.length,
+      input: this.input
     };
   }
 
@@ -347,7 +394,15 @@ export class Game {
     };
     if (s.phase === 'teaser') {
       view.preRank = {
-        questions: this.questions.map((q) => ({ id: q.id, text: q.text, subtitle: q.subtitle, labels: q.labels })),
+        mode: this.rankMode,
+        questions: this.questions.map((q) => ({
+          id: q.id,
+          text: q.text,
+          subtitle: q.subtitle,
+          target: this.targetOf(q),
+          options: this.shuffledOptions(q, playerId),
+          labels: q.labels
+        })),
         mine: ownPreRanks(this.preRanks, playerId, this.questionIds())
       };
     }
@@ -357,6 +412,7 @@ export class Game {
         text: q.text,
         subtitle: q.subtitle,
         kind: q.kind,
+        target: this.targetOf(q),
         labels: q.labels,
         items: this.items(this.startOrder(`${playerId}:${s.questionIndex}`)),
         startedAt: s.startedAt!,
@@ -390,13 +446,19 @@ export class Game {
       players: this.players.map((p) => ({ id: p.id, name: p.name, joined: s.joined[p.id] !== undefined })),
       standings: this.standings()
     };
-    if (s.phase === 'teaser') view.preRankCounts = countFilled(this.preRanks, this.players.map((p) => p.id), this.questionIds());
+    if (s.phase === 'teaser') view.preRankCounts = countFilled(
+        this.preRanks,
+        this.players.map((p) => p.id),
+        this.questions.map((q) => ({ id: q.id, options: this.optionsOf(q) })),
+        this.rankMode
+      );
     const q = this.current;
     if (s.phase === 'question' && q) {
       view.question = {
         text: q.text,
         subtitle: q.subtitle,
         kind: q.kind,
+        target: this.targetOf(q),
         labels: q.labels,
         items: this.items(this.startOrder(`host:${s.questionIndex}`)),
         startedAt: s.startedAt!,
