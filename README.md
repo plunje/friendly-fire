@@ -1,5 +1,7 @@
 # Friendly Fire
 
+![Het grote scherm onthult wie op plek 1 staat; op de telefoon sleept een speler de vrienden in volgorde](docs/friendly-fire.png)
+
 Een feestspel voor een groep vrienden die elkaar iets te goed kent. Elke vraag gaat over een paar mensen uit de
 groep, zoals "Wie ontkent het langst dat een leesbril nodig is?". Iedereen zet ze op zijn eigen telefoon in
 volgorde. Het grote scherm onthult de uitslag, van de laatste plek naar plek 1, en houdt de stand bij.
